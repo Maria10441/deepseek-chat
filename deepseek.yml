@@ -1,0 +1,29 @@
+name: deepseek-proxy
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: 'Сообщение пользователя'
+        required: true
+      photo:
+        description: 'Фото (base64, опционально)'
+        required: false
+
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call DeepSeek API
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          MESSAGE="${{ github.event.inputs.message }}"
+          PHOTO="${{ github.event.inputs.photo }}"
+          PAYLOAD='{"model":"deepseek-chat","messages":[{"role":"user","content":"'"$MESSAGE"'"}],"temperature":0.7,"max_tokens":512}'
+          curl -s -X POST https://api.deepseek.com/v1/chat/completions             -H "Authorization: Bearer $DEEPSEEK_API_KEY"             -H "Content-Type: application/json"             -d "$PAYLOAD" > response.json
+          REPLY=$(jq -r '.choices[0].message.content' response.json 2>/dev/null || echo 'Не удалось разобрать ответ.')
+          echo "reply=$REPLY" >> $GITHUB_OUTPUT
+      - name: Output reply
+        run: echo "Ответ: $REPLY"
+        env:
+          REPLY: ${{ steps.reply.outputs.reply }}
